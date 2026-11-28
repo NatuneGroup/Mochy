@@ -200,7 +200,6 @@ fun NatuneLyricsBackdrop(
     }
 }
 
-
 @Composable
 private fun TrackHeader(
     title: String,
