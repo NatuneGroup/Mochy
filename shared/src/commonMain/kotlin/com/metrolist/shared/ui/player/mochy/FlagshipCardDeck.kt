@@ -97,6 +97,7 @@ import com.metrolist.shared.ui.mochy.lyrics.MIN_INTERLUDE_GAP_MS
 import com.metrolist.shared.ui.mochy.lyrics.SweepProbe
 import com.metrolist.shared.ui.mochy.lyrics.splitLyricLine
 import com.metrolist.shared.ui.mochy.lyrics.withLetterMotionFeatures
+import com.metrolist.shared.ui.player.LocalPlayerPositionActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -467,8 +468,10 @@ private fun MiniLyricsTicker(
     val rowPx = with(LocalDensity.current) { FlagshipCardHeight.roundToPx() }
     val currentPosition by rememberUpdatedState(positionProvider)
     val position = remember { mutableLongStateOf(positionProvider()) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    // a timer isn't paused with the frame clock, so it stops itself while the player is hidden or the app is away
+    val polling = LocalPlayerPositionActive.current
+    LaunchedEffect(polling) {
+        while (polling) {
             position.longValue = currentPosition()
             delay(SLOT_POLL_MS)
         }

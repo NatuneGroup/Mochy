@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.model.LyricsEntry
+import com.metrolist.shared.ui.player.LocalPlayerPositionActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
@@ -142,8 +143,10 @@ fun MochyLyricsScreen(
 
     // the line indices follow a 15 Hz position, as Mochy's do; the sweep and the gaps read the frame clock
     val position = remember { mutableLongStateOf(positionProvider()) }
-    LaunchedEffect(Unit) {
-        while (true) {
+    // a timer isn't paused with the frame clock, so it stops itself while the player is hidden or the app is away
+    val polling = LocalPlayerPositionActive.current
+    LaunchedEffect(polling) {
+        while (polling) {
             position.longValue = currentPositionProvider()
             delay(LINE_POLL_MS)
         }
