@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import com.metrolist.shared.ui.player.mochy.FlagshipVolume
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /**
@@ -32,6 +35,11 @@ private class AndroidFlagshipVolume(
 
     // the step last handed to the phone during a drag, so it's only told when the finger crosses into a new one
     private var sentStep = -1
+
+    // setStreamVolume is slow on some phones and ones with many steps cross one on nearly every move, so the
+    // calls run on their own thread and a backlog collapses into the newest step
+    private val pendingStep = AtomicInteger(-1)
+    private val applying = AtomicBoolean(false)
 
     override val shown: Float get() = dragging ?: level
 
@@ -49,16 +57,29 @@ private class AndroidFlagshipVolume(
         val step = (fraction * steps).roundToInt()
         if (step == sentStep) return
         sentStep = step
-        // some phones refuse volume changes in Do Not Disturb; the line just stays where it is
-        runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0) }
+        pendingStep.set(step)
+        if (applying.compareAndSet(false, true)) volumeThread.execute(::applyPending)
+    }
+
+    private fun applyPending() {
+        while (true) {
+            val step = pendingStep.getAndSet(-1)
+            // some phones refuse volume changes in Do Not Disturb; the line just stays where it is
+            if (step >= 0) runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, step, 0) }
+            applying.set(false)
+            if (pendingStep.get() < 0 || !applying.compareAndSet(false, true)) return
+        }
     }
 
     override fun release() {
         dragging = null
+        // the phone may not have taken the last step yet; its broadcast corrects this if it refused it
+        if (sentStep >= 0) level = sentStep.toFloat() / steps else refresh()
         sentStep = -1
-        refresh()
     }
 }
+
+private val volumeThread = Executors.newSingleThreadExecutor { Thread(it, "flagship-volume").apply { isDaemon = true } }
 
 /** the music volume, following the volume keys while [listening] */
 @Composable
