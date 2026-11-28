@@ -102,6 +102,9 @@ private class FullscreenBleed(
 // Only touched from the main thread, so a plain map is enough.
 private val bleedCache = LinkedHashMap<BleedKey, FullscreenBleed>()
 
+// Drops the bleeds kept for other songs; the one on screen stays in its composition.
+internal fun clearFullscreenArtworkBleedCache() = bleedCache.clear()
+
 private val grainBrush: ShaderBrush by lazy {
     val random = Random(0)
     val pixels = IntArray(GRAIN_TILE * GRAIN_TILE) { (GRAIN_ALPHA shl 24) or if (random.nextBoolean()) 0xFFFFFF else 0 }
