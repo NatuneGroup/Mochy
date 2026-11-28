@@ -1,7 +1,7 @@
 // Ported from Natune (github.com/NatuneGroup/Natune), ArchiveTune by Rukamori. Licensed under GPL-3.0.
 
-// Natune's lyrics sheet, shared by every platform: the cover's colours drifting blurred behind everything, the
-// song in a small header, the Apple Music style karaoke lyrics in the middle, transport controls that tuck
+// Natune's lyrics page, shared by every platform: the cover's colours drifting blurred behind everything, the
+// song in a small header, the Apple Music style karaoke lyrics in the middle, the seek bar, transport and volume that tuck
 // away while the lyrics play, and the source, more and close buttons at the foot.
 
 package com.metrolist.shared.ui.lyrics.natune
@@ -48,7 +48,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -81,7 +79,6 @@ import com.metrolist.shared.ui.utils.nativeBlurCompat
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // Natune's lyrics sheet measures, from its LyricsScreen and LyricsEnhanced
@@ -120,39 +117,21 @@ fun NatuneLyricsOverlay(
         delay(CONTROLS_AUTO_HIDE_MS)
         controlsVisible = false
     }
-    val currentOnClose by rememberUpdatedState(onClose)
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(Color.Black)
-            // any touch brings the tucked away controls back, and a pull down from the top closes the sheet
+            // any touch brings the tucked away controls back
             .pointerInput(Unit) {
-                val startRegion = 96.dp.toPx()
-                val dismissAt = 120.dp.toPx()
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    awaitFirstDown(requireUnconsumed = false)
                     interactions++
-                    if (down.position.y > startRegion) return@awaitEachGesture
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        val dx = change.position.x - down.position.x
-                        val dy = change.position.y - down.position.y
-                        if (dy < 0f || abs(dx) > abs(dy)) break
-                        if (dy > 0f) change.consume()
-                        if (dy > dismissAt) {
-                            currentOnClose()
-                            break
-                        }
-                    }
                 }
             },
     ) {
         NatuneLyricsBackdrop(artworkUrl, moving = movingBackdrop)
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-            Grabber(onClick = onClose)
             TrackHeader(title, artist, artworkUrl, foreground, Modifier.fillMaxWidth().padding(horizontal = SheetSidePadding))
             NatuneLyricsPane(
                 lines = lines,
@@ -221,12 +200,6 @@ fun NatuneLyricsBackdrop(
     }
 }
 
-@Composable
-private fun Grabber(onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().height(20.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Box(Modifier.size(width = 36.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.35f)))
-    }
-}
 
 @Composable
 private fun TrackHeader(

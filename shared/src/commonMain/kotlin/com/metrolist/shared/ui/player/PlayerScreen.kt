@@ -70,7 +70,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroup
@@ -115,10 +114,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -259,6 +255,7 @@ import com.metrolist.shared.ui.player.mochy.FlagshipHandle
 import com.metrolist.shared.ui.player.mochy.FlagshipLandscapePlayer
 import com.metrolist.shared.ui.player.mochy.FlagshipSidePadding
 import com.metrolist.shared.ui.player.mochy.FlagshipTransport
+import com.metrolist.shared.ui.player.mochy.FlagshipVolumeRow
 import com.metrolist.shared.ui.player.mochy.MochyOnlyPlayerTypes
 import com.metrolist.shared.ui.player.mochy.MochyStylePicker
 import com.metrolist.shared.ui.player.mochy.coverBleed
@@ -661,7 +658,6 @@ fun PlayerScreen(
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showBedsideClock by remember { mutableStateOf(false) }
-    var deckBounds by remember { mutableStateOf<Rect?>(null) }
     var showSongCard by remember { mutableStateOf(false) }
     val likeBurstState = remember { LikeBurstState() }
     var flagshipLandscapeQueueVisible by rememberSaveable { mutableStateOf(false) }
@@ -1032,6 +1028,9 @@ fun PlayerScreen(
                     playerLayoutMode(screenWidth, maxHeight) == PlayerLayoutMode.LANDSCAPE
                 }
             val useTabletLayout = isTv && useLandscapeLayout && minOf(screenWidth, maxHeight) >= 600.dp
+            // lyrics open as Natune's page over the whole player, faded in the way the inline lyrics were;
+            // styles that draw their own player keep their own lyrics
+            val usesLyricsPage = !useLandscapeLayout && !usesStylePlayer && !usesVideoPlayer && !isTv
             val compactPortraitHeight = !useLandscapeLayout && maxHeight < 560.dp
             // Short split-screen windows shrink the centred artwork to a sliver; show it beside the title as lyrics do.
             val artworkBesideTitle = !useLandscapeLayout && !isTv && !usesFullscreenThumbnail && maxHeight < ArtworkBesideTitleMaxHeight
@@ -1875,8 +1874,8 @@ fun PlayerScreen(
                                     Spacer(modifier = Modifier.height(portraitControlsHeight + 16.dp))
                                 } else {
                                     AnimatedContent(
-                                        // the flagship's lyrics are Natune's sheet over the player, not this inline pane
-                                        targetState = uiState.isLyricsVisible && !(usesMochyFlagship && !useLandscapeLayout),
+                                        // where the lyrics are Natune's page over the player, this inline pane stays on the cover
+                                        targetState = uiState.isLyricsVisible && !usesLyricsPage,
                                         transitionSpec = {
                                             fadeIn(animationSpec = tween(400, delayMillis = 90))
                                                 .togetherWith(fadeOut(animationSpec = tween(400)))
@@ -3007,7 +3006,6 @@ fun PlayerScreen(
                                                 }
                                             },
                                             onLongPress = MochyStylePicker::show,
-                                            onBounds = { deckBounds = it },
                                             modifier = Modifier.padding(horizontal = 26.dp),
                                         )
                                     } else if (usesMochyChrome) {
@@ -3299,72 +3297,56 @@ fun PlayerScreen(
                         )
                     }
 
-                    // the flagship's lyrics open as Natune's sheet over the whole player, growing out of the lyric card
-                    // the way Mochy's pages grow out of the deck, and shrinking back into it as they close
-                    val lyricsGrow by animateFloatAsState(
-                        targetValue = if (uiState.isLyricsVisible) 1f else 0f,
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
-                        label = "flagshipLyricsGrow",
-                    )
-                    if (usesMochyFlagship && !useLandscapeLayout && lyricsGrow > 0.001f) {
-                        var sheetOrigin by remember { mutableStateOf(Offset.Zero) }
-                        val cardCorner = with(LocalDensity.current) { 24.dp.toPx() }
-                        Box(
-                            Modifier
-                                .fillMaxSize()
-                                .onGloballyPositioned { sheetOrigin = it.positionInRoot() }
-                                .graphicsLayer {
-                                    val card = deckBounds?.translate(-sheetOrigin.x, -sheetOrigin.y)
-                                    val t = lyricsGrow
-                                    clip = true
-                                    shape =
-                                        GenericShape { full, _ ->
-                                            val from = card ?: Rect(0f, full.height * 0.9f, full.width, full.height)
-                                            addRoundRect(
-                                                RoundRect(
-                                                    left = from.left * (1f - t),
-                                                    top = from.top * (1f - t),
-                                                    right = from.right + (full.width - from.right) * t,
-                                                    bottom = from.bottom + (full.height - from.bottom) * t,
-                                                    cornerRadius = CornerRadius(cardCorner * (1f - t)),
-                                                ),
-                                            )
-                                        }
-                                    // the card's content hands over to the page's as it grows
-                                    alpha = (t * 1.6f).coerceIn(0f, 1f)
-                                },
-                        ) {
-                            val lyricsOffset =
-                                LyricsUtils.combinedLyricsOffsetMs(uiState.lyricsOffsetMs, Settings.shared.globalLyricsOffsetMs)
-                            val overlayOffset by rememberUpdatedState(lyricsOffset)
-                            val overlayPlaying by rememberUpdatedState(isPlaying)
-                            val overlaySpeed by rememberUpdatedState(viewModel.playbackSpeed.collectAsState().value)
-                            val overlayClock =
-                                remember(viewModel) {
-                                    PlaybackClock(
-                                        readPositionMs = viewModel::currentPositionMs,
-                                        readIsPlaying = { overlayPlaying },
-                                        readSpeed = { overlaySpeed },
-                                        offsetMs = { overlayOffset.toLong() },
+                    AnimatedVisibility(
+                        visible = usesLyricsPage && uiState.isLyricsVisible,
+                        // the inline lyrics' own cross-fade
+                        enter = fadeIn(animationSpec = tween(400, delayMillis = 90)),
+                        exit = fadeOut(animationSpec = tween(400)),
+                        label = "lyricsPage",
+                    ) {
+                        val lyricsOffset =
+                            LyricsUtils.combinedLyricsOffsetMs(uiState.lyricsOffsetMs, Settings.shared.globalLyricsOffsetMs)
+                        val overlayOffset by rememberUpdatedState(lyricsOffset)
+                        val overlayPlaying by rememberUpdatedState(isPlaying)
+                        val overlaySpeed by rememberUpdatedState(viewModel.playbackSpeed.collectAsState().value)
+                        val overlayClock =
+                            remember(viewModel) {
+                                PlaybackClock(
+                                    readPositionMs = viewModel::currentPositionMs,
+                                    readIsPlaying = { overlayPlaying },
+                                    readSpeed = { overlaySpeed },
+                                    offsetMs = { overlayOffset.toLong() },
+                                )
+                            }
+                        NatuneLyricsOverlay(
+                            lines = uiState.lyrics,
+                            isLoading = uiState.isLyricsLoading,
+                            title = currentSong?.title.orEmpty(),
+                            artist = currentSong?.artists?.joinToString { it.name }.orEmpty(),
+                            artworkUrl = currentSong?.displayThumbnail,
+                            providerName = uiState.lyricsProvider?.takeIf { it.isNotBlank() },
+                            positionProvider = overlayClock,
+                            onSeekToLine = { lyricMs ->
+                                viewModel.seekToPosition(
+                                    LyricsUtils.lyricsSeekPositionForOffset(lyricMs, lyricsOffset),
+                                    PlaybackSeekSource("lyrics_tap"),
+                                )
+                            },
+                            onClose = { viewModel.setLyricsVisible(false) },
+                            onMore = { showLyricsMenu = true },
+                            controls = { controlsModifier ->
+                                Column(controlsModifier) {
+                                    PlayerProgressSlider(
+                                        viewModel = viewModel,
+                                        duration = duration,
+                                        isPlaying = isPlaying,
+                                        textBackgroundColor = Color.White,
+                                        canSeek = !isListenTogetherGuest,
+                                        isCasting = castState.isConnected,
+                                        songId = currentSong?.id,
+                                        isLive = uiState.isLive || playbackResource?.isLive == true,
+                                        mochyTrack = true,
                                     )
-                                }
-                            NatuneLyricsOverlay(
-                                lines = uiState.lyrics,
-                                isLoading = uiState.isLyricsLoading,
-                                title = currentSong?.title.orEmpty(),
-                                artist = currentSong?.artists?.joinToString { it.name }.orEmpty(),
-                                artworkUrl = currentSong?.displayThumbnail,
-                                providerName = uiState.lyricsProvider?.takeIf { it.isNotBlank() },
-                                positionProvider = overlayClock,
-                                onSeekToLine = { lyricMs ->
-                                    viewModel.seekToPosition(
-                                        LyricsUtils.lyricsSeekPositionForOffset(lyricMs, lyricsOffset),
-                                        PlaybackSeekSource("lyrics_tap"),
-                                    )
-                                },
-                                onClose = { viewModel.setLyricsVisible(false) },
-                                onMore = { showLyricsMenu = true },
-                                controls = { controlsModifier ->
                                     FlagshipTransport(
                                         playing = isPlaying,
                                         loading = isPlaybackLoading,
@@ -3373,11 +3355,16 @@ fun PlayerScreen(
                                         onNext = viewModel::next,
                                         compact = true,
                                         contentColor = Color.White,
-                                        modifier = controlsModifier,
                                     )
-                                },
-                            )
-                        }
+                                    platform
+                                        .rememberFlagshipVolume(
+                                            session = playerConnection,
+                                            listening = uiState.isLyricsVisible,
+                                            useDeviceVolume = !castState.isConnected,
+                                        )?.let { volume -> FlagshipVolumeRow(volume, contentColor = Color.White) }
+                                }
+                            },
+                        )
                     }
 
                     if (usesMochyChrome) {

@@ -204,6 +204,16 @@ internal fun FlagshipBottomControls(
     }
 }
 
+/** The volume line on its own, for pages that bring their own buttons. */
+@Composable
+internal fun FlagshipVolumeRow(
+    volume: FlagshipVolume,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    FlagshipVolumeLine(volume, stringResource(Res.string.volume), contentColor, modifier)
+}
+
 @Composable
 private fun RowScope.FlagshipPageButton(
     icon: DrawableResource,
