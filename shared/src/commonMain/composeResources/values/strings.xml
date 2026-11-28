@@ -5722,6 +5722,17 @@
     <string name="wrapped_home_card_dismissed">You can find your %1$s Wrapped in Statistics until December 31.</string>
     <!-- Translators: Attribution for the Mochy interface and features used in this fork. -->
     <string name="mochy_source_credit">Interface based on Mochy Music by realidkroo</string>
+    <string name="mochy_support_open">Support Mochy</string>
+    <string name="mochy_support_enjoying">Enjoying Mochy?</string>
+    <string name="mochy_support_title">Support Mochy’s development!</string>
+    <string name="mochy_support_body">thanks for trying it out! btw, Mochy will always be free, forever yours! &lt;3\n\nIt would be very useful for us if you support the developer, no matter how small it is!! &lt;3\ngiving a star to Mochy’s repo is already enough. and thanks again!</string>
+    <string name="mochy_support_donate">Donate Us!</string>
+    <string name="mochy_support_star">Star the repo!</string>
+    <string name="mochy_support_dismiss">get these beggar outta here, No!</string>
+    <string name="mochy_donate_thank_you_title">Arigatou! :3</string>
+    <string name="mochy_donate_subtitle">Here’s a way to support and donate to us!</string>
+    <string name="mochy_donate_note">your donation, no matter how small it is, will always be very very useful for us :3</string>
+    <string name="mochy_donate_dismiss">what no i dont want to</string>
     <!-- Translators: A dim clock and now-playing display opened from the player menu. -->
     <string name="mochy_bedside_clock">Bedside clock</string>
     <!-- Translators: Clock face option in the Mochy bedside clock showing large horizontal digits. -->

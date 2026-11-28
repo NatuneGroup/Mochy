@@ -29,6 +29,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -83,11 +84,13 @@ import com.metrolist.shared.generated.resources.build_type_release
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
 import com.metrolist.shared.generated.resources.mochy_source_credit
+import com.metrolist.shared.generated.resources.mochy_support_open
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.stands_with_palestine
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.mochy.donate.MochySupportSheet
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.LocalSettingsPageTopPadding
 import com.metrolist.shared.ui.utils.toPolygonShape
@@ -125,6 +128,7 @@ fun AboutScreen(
     val playLabel = stringResource(Res.string.play)
     val uriHandler = LocalUriHandler.current
     var selectedContributor by remember { mutableStateOf<AboutContributor?>(null) }
+    var showSupport by remember { mutableStateOf(false) }
     val openCommunityLink =
         onOpenCommunityLink ?: { link: AboutCommunityLink ->
             runCatching { uriHandler.openUri(link.url) }
@@ -231,6 +235,10 @@ fun AboutScreen(
                 onOpenLink = openCommunityLink,
             )
 
+            FilledTonalButton(onClick = { showSupport = true }) {
+                Text(stringResource(Res.string.mochy_support_open))
+            }
+
             CollaboratorsList(
                 contributors = listOf(AboutContributors.lead),
                 text = text,
@@ -290,6 +298,13 @@ fun AboutScreen(
             onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
         )
     }
+
+    MochySupportSheet(
+        visible = showSupport,
+        repositoryUrl = aboutCommunityLinks.first { it.kind == AboutCommunityLinkKind.REPOSITORY }.url,
+        onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } },
+        onDismiss = { showSupport = false },
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
