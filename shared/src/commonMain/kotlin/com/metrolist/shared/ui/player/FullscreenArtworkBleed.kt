@@ -78,6 +78,9 @@ private const val BLEED_CACHE_SIZE = 4
 private const val BLEED_SOURCE = 0.18f
 private const val CROSSFADE_ROWS = 48
 
+// Source rows of the cover stretched below it while its bleed is generated.
+private const val EDGE_ROWS = 2
+
 // The cover reaches this share of the player height, cropping its sides, within MAX_COVER_ZOOM.
 private const val COVER_HEIGHT_FRACTION = 0.6f
 private const val MAX_COVER_ZOOM = 1.6f
@@ -173,6 +176,18 @@ private fun DrawScope.drawBleed(
     bleedAlpha: Float,
 ) {
     drawImage(artwork, dstSize = IntSize(width, artHeight), filterQuality = FilterQuality.High)
+    val below = size.height.roundToInt() - artHeight
+    if (bleedAlpha < 1f && below > 0 && artwork.height > EDGE_ROWS) {
+        // Until a bleed is generated, the cover's last rows stretched down stand in for it, so the area below is never bare.
+        drawImage(
+            artwork,
+            srcOffset = IntOffset(0, artwork.height - EDGE_ROWS),
+            srcSize = IntSize(artwork.width, EDGE_ROWS),
+            dstOffset = IntOffset(0, artHeight),
+            dstSize = IntSize(width, below),
+            filterQuality = FilterQuality.Low,
+        )
+    }
     bleed?.preview?.let {
         drawImage(
             it,
